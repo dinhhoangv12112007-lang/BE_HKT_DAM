@@ -10,7 +10,7 @@ import {
 } from 'class-validator';
 import { categories, type Category } from './expense.js';
 
-function TrimTitle() {
+function TrimText() {
   return Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim() : value,
   );
@@ -21,14 +21,19 @@ function IfPresent() {
   return ValidateIf((_obj: unknown, value: unknown) => value !== undefined);
 }
 
-export class CreateExpenseDto {
-  @TrimTitle() @IsString() @Length(1, 100) title: string;
+class PaymentDto {
+  @IfPresent() @TrimText() @IsString() @Length(1, 50) paidBy?: string;
+  @IfPresent() @IsString() note?: string;
+}
+
+export class CreateExpenseDto extends PaymentDto {
+  @TrimText() @IsString() @Length(1, 100) title: string;
   @IsInt() @Min(1) amount: number;
   @IsIn(categories) category: Category;
 }
 
-export class UpdateExpenseDto {
-  @IfPresent() @TrimTitle() @IsString() @Length(1, 100) title?: string;
+export class UpdateExpenseDto extends PaymentDto {
+  @IfPresent() @TrimText() @IsString() @Length(1, 100) title?: string;
   @IfPresent() @IsInt() @Min(1) amount?: number;
   @IfPresent() @IsIn(categories) category?: Category;
   @IfPresent() @IsBoolean() settled?: boolean;

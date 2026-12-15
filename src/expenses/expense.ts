@@ -6,4 +6,6 @@ export interface Expense {
   amount: number;
   category: Category;
   settled: boolean;
+  paidBy: string;
+  note: string;
 }

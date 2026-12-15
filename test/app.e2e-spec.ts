@@ -24,7 +24,7 @@ afterEach(async () => {
 });
 
 it('creates, reads, toggles both ways and deletes without recycling ids', async () => {
-  const item = { ...food, id: 1, settled: false };
+  const item = { ...food, id: 1, settled: false, paidBy: 'Quỹ', note: '' };
   await api().post(path).send(food).expect(201, item);
   await api().get(path).expect(200, [item]);
   await api()
@@ -73,7 +73,14 @@ it('enforces types, required fields and trimmed title boundaries', async () => {
   await api()
     .post(path)
     .send({ ...food, title: ' ' + title + ' ' })
-    .expect(201, { ...food, title, id: 1, settled: false });
+    .expect(201, {
+      ...food,
+      title,
+      id: 1,
+      settled: false,
+      paidBy: 'Quỹ',
+      note: '',
+    });
   for (const patch of [
     { amount: null },
     { title: null },
@@ -101,7 +108,7 @@ it('drops client ids, initial settlement and unknown keys', async () => {
     .expect(200);
   await api()
     .get(path + '/1')
-    .expect(200, { ...food, id: 1, settled: false });
+    .expect(200, { ...food, id: 1, settled: false, paidBy: 'Quỹ', note: '' });
 });
 it('checks duplicates atomically and accepts the current title', async () => {
   await api().post(path).send(food).expect(201);
@@ -116,7 +123,7 @@ it('checks duplicates atomically and accepts the current title', async () => {
     .expect(409);
   await api()
     .get(path + '/1')
-    .expect(200, { ...food, id: 1, settled: false });
+    .expect(200, { ...food, id: 1, settled: false, paidBy: 'Quỹ', note: '' });
 });
 it('filters and calculates all summary fields after mutations', async () => {
   const summary = (
@@ -132,6 +139,7 @@ it('filters and calculates all summary fields after mutations', async () => {
         count,
         total,
         unsettled,
+        byPerson: count ? { Quỹ: total } : {},
         byCategory: { food, transport, study: 0, other: 0 },
       });
   await summary(0, 0, 0, 0, 0);
@@ -140,7 +148,7 @@ it('filters and calculates all summary fields after mutations', async () => {
   await summary(2, 77000, 77000, 45000, 32000);
   await api()
     .get(path + '?category=food')
-    .expect(200, [{ ...food, id: 1, settled: false }]);
+    .expect(200, [{ ...food, id: 1, settled: false, paidBy: 'Quỹ', note: '' }]);
   await api()
     .get(path + '?category=other')
     .expect(200, []);
@@ -190,4 +198,71 @@ it('supports preflight, success and error CORS headers', async () => {
     .set('Origin', origin)
     .expect(404)
     .expect(allow, origin);
+});
+
+it('validates paidBy boundaries on create and update', async () => {
+  for (const paidBy of ['', '   ', 'x'.repeat(51), null, 5]) {
+    await api()
+      .post(path)
+      .send({ ...food, paidBy })
+      .expect(400);
+  }
+  await api()
+    .post(path)
+    .send({ ...food, paidBy: 'A' })
+    .expect(201);
+  for (const paidBy of ['', '   ', 'x'.repeat(51), null, 5]) {
+    await api()
+      .patch(path + '/1')
+      .send({ paidBy })
+      .expect(400);
+  }
+  await api()
+    .patch(path + '/1')
+    .send({ paidBy: 'x'.repeat(50) })
+    .expect(200);
+  await api()
+    .patch(path + '/1')
+    .send({ note: 3 })
+    .expect(400);
+});
+it('filters by payer, combines category and recomputes totals', async () => {
+  const first = { ...food, paidBy: 'An', note: 'Ứng trước' };
+  await api()
+    .post(path)
+    .send({ ...first, paidBy: ' An ' })
+    .expect(201);
+  await api()
+    .post(path)
+    .send({ ...ride, paidBy: 'an', amount: 20000 })
+    .expect(201);
+  await api()
+    .post(path)
+    .send({ ...food, title: 'Khác' })
+    .expect(201);
+  await api()
+    .patch(path + '/1')
+    .send({ settled: true })
+    .expect(200);
+  await api()
+    .get(path + '?paidBy=an')
+    .expect(200)
+    .expect((r) => expect(r.body).toHaveLength(2));
+  await api()
+    .get(path + '?paidBy=an&category=food')
+    .expect(200, [{ ...first, id: 1, settled: true }]);
+  const totals = (byPerson: Record<string, number>) =>
+    api()
+      .get(path + '/summary')
+      .expect(200)
+      .expect((r) => expect(r.body.byPerson).toEqual(byPerson));
+  await totals({ An: 65000, Quỹ: 45000 });
+  await api()
+    .patch(path + '/1')
+    .send({ paidBy: 'Bình', note: '' })
+    .expect(200, { ...first, id: 1, settled: true, paidBy: 'Bình', note: '' });
+  await api()
+    .delete(path + '/2')
+    .expect(204);
+  await totals({ Bình: 45000, Quỹ: 45000 });
 });

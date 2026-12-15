@@ -45,3 +45,13 @@ npm run lint
 ```
 
 Các bài kiểm tra HTTP tự tạo ứng dụng NestJS riêng và không thay đổi dữ liệu của server đang chạy. Xem src/configure.ts cho CORS và validation, src/expenses cho DTO, controller và service.
+
+## Người ứng tiền
+
+POST và PATCH nhận thêm paidBy và note. Khi tạo, thiếu paidBy sẽ lưu "Quỹ", thiếu note lưu "". Tên sau khi bỏ khoảng trắng hai đầu phải có 1–50 ký tự, nếu sai trả 400. Ghi chú là chuỗi, có thể xoá bằng cách gửi "". PATCH giữ nguyên trường bỏ qua.
+
+```json
+{"title":"Ăn sáng","amount":65000,"category":"food","paidBy":"An","note":"Ứng tiền mặt"}
+```
+
+GET /expenses?paidBy=an lọc đúng tên, không phân biệt hoa thường. Có thể thêm &category=food. GET /expenses/summary bổ sung byPerson, ví dụ {"An":65000}. Tính cả khoản đã thanh toán, gộp tên khác hoa thường theo cách viết đầu tiên còn trong danh sách. Khi rỗng trả {}.

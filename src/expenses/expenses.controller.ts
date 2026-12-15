@@ -16,8 +16,11 @@ import { ExpensesService } from './expenses.service.js';
 @Controller('expenses')
 export class ExpensesController {
   constructor(private readonly service: ExpensesService) {}
-  @Get() list(@Query('category') category?: string) {
-    return this.service.list(category);
+  @Get() list(
+    @Query('category') category?: string,
+    @Query('paidBy') paidBy?: string,
+  ) {
+    return this.service.list(category, paidBy);
   }
   @Get('summary') summary() {
     return this.service.summary();

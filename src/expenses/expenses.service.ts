@@ -11,10 +11,13 @@ export class ExpensesService {
   private readonly items: Expense[] = [];
   private nextId = 1;
 
-  list(category?: string) {
-    return category === undefined
-      ? this.items
-      : this.items.filter((item) => item.category === category);
+  list(category?: string, paidBy?: string) {
+    const person = paidBy?.trim().toLowerCase();
+    return this.items.filter(
+      (item) =>
+        (category === undefined || item.category === category) &&
+        (person === undefined || item.paidBy.toLowerCase() === person),
+    );
   }
 
   find(id: number) {
@@ -34,7 +37,13 @@ export class ExpensesService {
     }
   }
 
-  create({ title, amount, category }: CreateExpenseDto) {
+  create({
+    title,
+    amount,
+    category,
+    paidBy = 'Quỹ',
+    note = '',
+  }: CreateExpenseDto) {
     this.checkTitle(title);
     const item: Expense = {
       id: this.nextId++,
@@ -42,6 +51,8 @@ export class ExpensesService {
       amount,
       category,
       settled: false,
+      paidBy,
+      note,
     };
     this.items.push(item);
     return item;
@@ -56,6 +67,8 @@ export class ExpensesService {
     item.amount = changes.amount ?? item.amount;
     item.category = changes.category ?? item.category;
     item.settled = changes.settled ?? item.settled;
+    item.paidBy = changes.paidBy ?? item.paidBy;
+    item.note = changes.note ?? item.note;
     return item;
   }
 
@@ -65,6 +78,7 @@ export class ExpensesService {
   }
 
   summary() {
+    const people = new Map<string, { name: string; total: number }>();
     const byCategory = { food: 0, transport: 0, study: 0, other: 0 };
     let total = 0,
       unsettled = 0;
@@ -72,7 +86,14 @@ export class ExpensesService {
       total += item.amount;
       if (!item.settled) unsettled += item.amount;
       byCategory[item.category] += item.amount;
+      const key = item.paidBy.toLowerCase();
+      const person = people.get(key) ?? { name: item.paidBy, total: 0 };
+      person.total += item.amount;
+      people.set(key, person);
     }
-    return { count: this.items.length, total, unsettled, byCategory };
+    const byPerson = Object.fromEntries(
+      Array.from(people.values(), (p) => [p.name, p.total]),
+    );
+    return { count: this.items.length, total, unsettled, byCategory, byPerson };
   }
 }
